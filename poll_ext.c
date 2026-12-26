@@ -475,6 +475,106 @@ int poll_both_tm(void * const s,void(* const f)(int,void*),void * const a,const 
 
 /* ------------------- useful things --------------------- */
 
+static unsigned int _ip_parse_dec(const char c){
+    if(c>'0'-1 && c<'9'+1) return c-'0';
+    return 31;
+}
+
+static unsigned int _ip_parse_oct(const char c){
+    if(c>'0'-1 && c<'7'+1) return c-'0';
+    return 31;
+}
+
+static unsigned int _ip_parse_hex(const char c){
+    if(c>'0'-1 && c<'9'+1) return c-'0';
+    if(c>'a'-1 && c<'f'+1) return c-'a'+10;
+    if(c>'A'-1 && c<'F'+1) return c-'A'+10;
+    return 31;
+}
+
+static int _ip_parse_sys(const char **s){
+    if(s[0][0]=='0'){
+        if(s[0][1]=='x' || s[0][1]=='X'){
+            *s+=2; return 2;
+        } return 0;
+    } return 1;
+}
+
+static int _ip_parse4(const char *s,unsigned char * const p){
+    unsigned int (* const f[3])(const char)={_ip_parse_oct,_ip_parse_dec,_ip_parse_hex};
+    const unsigned int symbs[3]={3,2,1}, mult[3]={8,10,16};
+    unsigned int i, x, c;
+    for(i=0;;++i,++s){
+        const int sys=_ip_parse_sys(&s);
+        for(x=c=0;;++c,++s){
+            const unsigned int d=f[sys](*s);
+            if(d==31) break;
+            if(c>symbs[sys] || (x=x*mult[sys]+d)>255 ) return 0;
+        }
+        if(!c) return 0;
+        p[i]=x;
+        if(i==3 || *s!='.') break;
+    }
+    if(*s) return 0;
+    for(c=i,p[3]=p[c];3-c;++c) p[c]=0;
+    return 4;
+}
+
+static int _ip_parse6(const char *s,unsigned char *const p){
+    const char *ip4=NULL;
+    unsigned int i, x, c, skip=31;
+    if(s[0]==':' && s[1]==':'){
+        i=-1; goto _skip;
+    }
+    for(i=0;;++i,++s){
+        for(x=c=0;;++c,++s){
+            const unsigned int d=_ip_parse_hex(*s);
+            if(d==31 || c>3) break;
+            x=(x<<4)+d;
+        }
+        if(!c) return 0;
+        {const unsigned int k=i<<1; p[k]=x>>8; p[k+1]=x&255;}
+        if(i==7) break;
+
+        if(*s==':'){
+            if(s[1]==':'){
+                if(skip!=31) return 0;
+_skip:
+                skip=i+1;
+                if(!(++s)[1]) goto _end;
+            }
+            continue;
+        }else if(*s=='.') ip4=s-c;
+        break;
+    }
+    if(ip4){
+        if((skip==31 ? i!=6 : i>6)) return 0;
+        if(!_ip_parse4(ip4,p+(i<<1))) return 0;
+        ++i; goto _end;
+    }
+    if(*s) return 0;
+_end:
+    if(skip==31){
+        if(i!=7) return 0;
+    }else{
+        if(i==7) return 0;
+        {unsigned char *src=p+(skip<<1), *dst=src+(x=(7-i)<<1);
+        for(c=(i-skip+1)<<1;c--;) dst[c]=src[c];
+        for(c=x;c;) src[--c]=0;}
+    }
+    return 16;
+}
+
+unsigned char ip2addr(const unsigned char ver,const char * const ip,unsigned char addr[16]){
+    switch(ver){
+        case 0: case 4:
+             if(_ip_parse4(ip,addr)) return 4;
+             if(ver) break;
+        case 6: return _ip_parse6(ip,addr);
+    }
+    return 0;
+}
+
 #define _CALL_BODY(_c_,_act_) {do{ const int b=_c_; if(b==SOCKET_ERROR){if(WSAGetLastError()==WSAEINTR){continue;} return 0;} if(!b){return !c;} _act_ }while(c); return 1;}
 static int _recv_trash(SOCKET s,char *p,unsigned int d,unsigned int c) _CALL_BODY(recv(s,p,d,MSG_NOSIGNAL),c-=b;)
 static int _recv_exact(SOCKET s,char *p,unsigned int c) _CALL_BODY(recv(s,p,c,MSG_NOSIGNAL),c-=b; p+=b;);
