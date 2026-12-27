@@ -12,7 +12,7 @@ It doesn’t hide OS differences, doesn’t force any threading model, and stays
 - **Thread-safe registration** — add sockets from any thread via a single control channel
 - **Multiple reactors support** — run several `poll_loop` instances in different threads
 - **Per-operation timeouts** — each operation can have an independent deadline
-- **Useful helpers** - manual implementations of byte swapping and DNS RFC 1035 request / response
+- **Useful helpers** - manual implementations of byte swapping, IPv4 + IPv6 parsing, DNS RFC 1035 request / response
 - **Simplicity** — ~600 lines of code, easy to integrate
 
 ## Link with flags:
