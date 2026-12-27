@@ -54,7 +54,7 @@ int socket_mode(void *os_socket,int blocking); /* return result of fcntl / ioctl
 void d2net(void *base_type_address);
 void d2host(void *base_type_address);
 
-unsigned char ip2addr(unsigned char ver,const char *ip,unsigned char addr[16]); /* ver=[0,4,6]; return len=[0,4,16] */
+unsigned char ip2net(unsigned char ver,const char *ip,unsigned char addr[16 / 4]); /* ver=[0,4,6]; return len=[0,4,16]; aton rules for IPv4; */
 
 
 

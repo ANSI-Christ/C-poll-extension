@@ -565,7 +565,7 @@ _end:
     return 16;
 }
 
-unsigned char ip2addr(const unsigned char ver,const char * const ip,unsigned char addr[16]){
+unsigned char ip2net(const unsigned char ver,const char * const ip,unsigned char addr[16 / 4]){
     switch(ver){
         case 0: case 4:
              if(_ip_parse4(ip,addr)) return 4;
