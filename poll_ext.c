@@ -495,22 +495,24 @@ static unsigned int _ip_parse_hex(const char c){
 static int _ip_parse_sys(const char **s){
     if(s[0][0]=='0'){
         if(s[0][1]=='x' || s[0][1]=='X'){
-            *s+=2; return 2;
-        } return 0;
-    } return 1;
+            *s+=2; return 1;
+        } return 3;
+    } return 2;
 }
 
-static int _ip_parse4(const char *s,unsigned char * const p){
-    unsigned int (* const f[3])(const char)={_ip_parse_oct,_ip_parse_dec,_ip_parse_hex};
-    const unsigned int symbs[3]={4,3,2}, mult[3]={8,10,16};
+#define _IP_COMPONENT(_sys_,_limit_) \
+    switch(_sys_){ _IP_CASE(0,hex,4,x<<4,_limit_) _IP_CASE(1,hex,2,x<<4,_limit_) _IP_CASE(2,dec,3,x*10,_limit_) _IP_CASE(3,oct,4,x<<3,_limit_) }
+#define _IP_CASE(_sys_,_f_,_symb_, _op_, _limit_) case _sys_:\
+    for(x=c=0;c!=_symb_;++c,++s){\
+        const unsigned int d=_ip_parse_ ## _f_ (*s);\
+        if(d==31) break; \
+        x=(_op_)+d; if(_limit_) return 0;\
+    } break;
+
+static int _ip2net4(const char *s,unsigned char * const p){
     unsigned int i, x, c;
     for(i=0;;++i,++s){
-        const int sys=_ip_parse_sys(&s);
-        for(x=c=0;c!=symbs[sys];++c,++s){
-            const unsigned int d=f[sys](*s);
-            if(d==31) break;
-            if( (x=x*mult[sys]+d)>255 ) return 0;
-        }
+        _IP_COMPONENT(_ip_parse_sys(&s),x>255);
         if(!c) return 0;
         p[i]=x;
         if(i==3 || *s!='.') break;
@@ -520,18 +522,14 @@ static int _ip_parse4(const char *s,unsigned char * const p){
     return 4;
 }
 
-static int _ip_parse6(const char *s,unsigned char *const p){
+static int _ip2net6(const char *s,unsigned char *const p){
     const char *ip4=NULL;
     unsigned int i, x, c, skip=31;
     if(s[0]==':' && s[1]==':'){
         i=-1; goto _skip;
     }
     for(i=0;;++i,++s){
-        for(x=c=0;c!=4;++c,++s){
-            const unsigned int d=_ip_parse_hex(*s);
-            if(d==31) break;
-            x=(x<<4)+d;
-        }
+        _IP_COMPONENT(0,0);
         if(!c) return 0;
         {const unsigned int k=i<<1; p[k]=x>>8; p[k+1]=x&255;}
         if(i==7) break;
@@ -549,7 +547,7 @@ _skip:
     }
     if(ip4){
         if((skip==31 ? i!=6 : i>6)) return 0;
-        if(!_ip_parse4(ip4,p+(i<<1))) return 0;
+        if(!_ip2net4(ip4,p+(i<<1))) return 0;
         ++i; goto _end;
     }
     if(*s) return 0;
@@ -568,9 +566,9 @@ _end:
 unsigned char ip2net(const unsigned char ver,const char * const ip,unsigned char addr[16 / 4]){
     switch(ver){
         case 0: case 4:
-             if(_ip_parse4(ip,addr)) return 4;
+             if(_ip2net4(ip,addr)) return 4;
              if(ver) break;
-        case 6: return _ip_parse6(ip,addr);
+        case 6: return _ip2net6(ip,addr);
     }
     return 0;
 }
