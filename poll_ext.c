@@ -502,14 +502,14 @@ static int _ip_parse_sys(const char **s){
 
 static int _ip_parse4(const char *s,unsigned char * const p){
     unsigned int (* const f[3])(const char)={_ip_parse_oct,_ip_parse_dec,_ip_parse_hex};
-    const unsigned int symbs[3]={3,2,1}, mult[3]={8,10,16};
+    const unsigned int symbs[3]={4,3,2}, mult[3]={8,10,16};
     unsigned int i, x, c;
     for(i=0;;++i,++s){
         const int sys=_ip_parse_sys(&s);
-        for(x=c=0;;++c,++s){
+        for(x=c=0;c!=symbs[sys];++c,++s){
             const unsigned int d=f[sys](*s);
             if(d==31) break;
-            if(c>symbs[sys] || (x=x*mult[sys]+d)>255 ) return 0;
+            if( (x=x*mult[sys]+d)>255 ) return 0;
         }
         if(!c) return 0;
         p[i]=x;
@@ -527,9 +527,9 @@ static int _ip_parse6(const char *s,unsigned char *const p){
         i=-1; goto _skip;
     }
     for(i=0;;++i,++s){
-        for(x=c=0;;++c,++s){
+        for(x=c=0;c!=4;++c,++s){
             const unsigned int d=_ip_parse_hex(*s);
-            if(d==31 || c>3) break;
+            if(d==31) break;
             x=(x<<4)+d;
         }
         if(!c) return 0;
@@ -544,7 +544,7 @@ _skip:
                 if(!(++s)[1]) goto _end;
             }
             continue;
-        }else if(*s=='.') ip4=s-c;
+        }else if(*s=='.' || *s=='x' || *s=='X') ip4=s-c;
         break;
     }
     if(ip4){
