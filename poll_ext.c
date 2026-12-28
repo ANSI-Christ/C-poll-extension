@@ -478,15 +478,15 @@ int poll_both_tm(void * const s,void(* const f)(int,void*),void * const a,const 
 
 /* ------------------- useful things --------------------- */
 
-static unsigned int _ip_parse_dec(unsigned int c){
-    return (c-='0')<10 ? c : 31;
+static unsigned int _ip2dec(unsigned int c){
+    return ((c-='0')<10 ? c : 31);
 }
 
-static unsigned int _ip_parse_oct(unsigned int c){
-    return (c-='0')<8 ? c : 31;
+static unsigned int _ip2oct(unsigned int c){
+    return ((c-='0')<8 ? c : 31);
 }
 
-static unsigned int _ip_parse_hex(const unsigned int x){
+static unsigned int _ip2hex(const unsigned int x){
     unsigned int c;
     if((c=x-'0')<10) return c;
     if((c=x-'a')<6) return c+10;
@@ -494,17 +494,14 @@ static unsigned int _ip_parse_hex(const unsigned int x){
     return 31;
 }
 
-static int _ip_parse_sys(const char **s){
-    if(s[0][0]=='0'){
-        if(s[0][1]=='x' || s[0][1]=='X'){
-            *s+=2; return 0;
-        } return 1;
-    } return 2;
+static int _ip2sys(const char * const s){
+    if(s[0]=='0') return s[1]!='x' && s[1]!='X';
+    return 2;
 }
 
 #define _IP_COMPONENT(_f_,_symb_, _op_, _limit_) \
     for(x=c=0;c!=_symb_;++c,++s){\
-        const unsigned int d=_ip_parse_ ## _f_ (*s);\
+        const unsigned int d=_ip2 ## _f_ (*s);\
         if(d==31) break; \
         x=(_op_)+d; _limit_\
     }
@@ -512,8 +509,8 @@ static int _ip_parse_sys(const char **s){
 static int _ip2net4(const char *s,unsigned char * const p){
     unsigned int i, x, c;
     for(i=0;;++i,++s){
-        switch(_ip_parse_sys(&s)){
-            case 0: _IP_COMPONENT(hex,2,x<<4,/* NONE */) break;
+        switch(_ip2sys(s)){
+            case 0: s+=2; _IP_COMPONENT(hex,2,x<<4,/* NONE */) break;
             case 1: _IP_COMPONENT(oct,4,x<<3,if(x>255) return 0;) break;
             case 2: _IP_COMPONENT(dec,3,x*10,if(x>255) return 0;) break;
         }
@@ -528,10 +525,12 @@ static int _ip2net4(const char *s,unsigned char * const p){
 
 static int _ip2net6(const char *s,unsigned char *const p){
     const char *ip4=NULL;
-    unsigned int i, x, c, skip=31;
+    unsigned int i, x, c, skip;
     if(s[0]==':' && s[1]==':'){
-        i=-1; goto _skip;
-    }
+        skip=0;
+        if(!*(s+=2)){ i=-1; goto _mark; }
+    }else skip=31;
+
     for(i=0;;++i,++s){
         _IP_COMPONENT(hex,4,x<<4,/* NONE */)
         if(!c) return 0;
@@ -541,9 +540,8 @@ static int _ip2net6(const char *s,unsigned char *const p){
         if(*s==':'){
             if(s[1]==':'){
                 if(skip!=31) return 0;
-_skip:
                 skip=i+1;
-                if(!(++s)[1]) goto _end;
+                if(!(++s)[1]) goto _mark;
             }
             continue;
         }else if(*s=='.' || *s=='x' || *s=='X') ip4=s-c;
@@ -552,10 +550,10 @@ _skip:
     if(ip4){
         if((skip==31 ? i!=6 : i>6)) return 0;
         if(!_ip2net4(ip4,p+(i<<1))) return 0;
-        ++i; goto _end;
+        ++i; goto _mark;
     }
     if(*s) return 0;
-_end:
+_mark:
     if(skip==31){
         if(i!=7) return 0;
     }else{
