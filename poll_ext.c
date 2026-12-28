@@ -498,24 +498,25 @@ static unsigned int _ip_parse_hex(const char c){
 static int _ip_parse_sys(const char **s){
     if(s[0][0]=='0'){
         if(s[0][1]=='x' || s[0][1]=='X'){
-            *s+=2; return 1;
-        } return 3;
-    } return 2;
+            *s+=2; return 16;
+        } return 8;
+    } return 10;
 }
 
 #define _IP_COMPONENT(_sys_,_limit_) \
-    switch(_sys_){ _IP_CASE(0,hex,4,x<<4,_limit_) _IP_CASE(1,hex,2,x<<4,_limit_) _IP_CASE(2,dec,3,x*10,_limit_) _IP_CASE(3,oct,4,x<<3,_limit_) }
+    switch(_sys_){ _IP_CASE(8,oct,4,x<<3,_limit_) _IP_CASE(10,dec,3,x*10,_limit_) _IP_CASE(16,hex,sizeof(struct HEX),x<<4,_limit_) }
 #define _IP_CASE(_sys_,_f_,_symb_, _op_, _limit_) case _sys_:\
     for(x=c=0;c!=_symb_;++c,++s){\
         const unsigned int d=_ip_parse_ ## _f_ (*s);\
         if(d==31) break; \
-        x=(_op_)+d; if(_limit_) return 0;\
+        x=(_op_)+d; _limit_\
     } break;
 
 static int _ip2net4(const char *s,unsigned char * const p){
     unsigned int i, x, c;
     for(i=0;;++i,++s){
-        _IP_COMPONENT(_ip_parse_sys(&s),x>255);
+        struct HEX{char _[2];};
+        _IP_COMPONENT(_ip_parse_sys(&s), if(x>255) return 0;);
         if(!c) return 0;
         p[i]=x;
         if(i==3 || *s!='.') break;
@@ -532,7 +533,8 @@ static int _ip2net6(const char *s,unsigned char *const p){
         i=-1; goto _skip;
     }
     for(i=0;;++i,++s){
-        _IP_COMPONENT(0,0);
+        struct HEX{char _[4];};
+        _IP_COMPONENT(16,/* none */);
         if(!c) return 0;
         {const unsigned int k=i<<1; p[k]=x>>8; p[k+1]=x&255;}
         if(i==7) break;
