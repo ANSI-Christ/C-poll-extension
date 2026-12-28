@@ -478,20 +478,19 @@ int poll_both_tm(void * const s,void(* const f)(int,void*),void * const a,const 
 
 /* ------------------- useful things --------------------- */
 
-static unsigned int _ip_parse_dec(const char c){
-    if(c>'0'-1 && c<'9'+1) return c-'0';
-    return 31;
+static unsigned int _ip_parse_dec(unsigned int c){
+    return (c-='0')<10 ? c : 31;
 }
 
-static unsigned int _ip_parse_oct(const char c){
-    if(c>'0'-1 && c<'7'+1) return c-'0';
-    return 31;
+static unsigned int _ip_parse_oct(unsigned int c){
+    return (c-='0')<8 ? c : 31;
 }
 
-static unsigned int _ip_parse_hex(const char c){
-    if(c>'0'-1 && c<'9'+1) return c-'0';
-    if(c>'a'-1 && c<'f'+1) return c-'a'+10;
-    if(c>'A'-1 && c<'F'+1) return c-'A'+10;
+static unsigned int _ip_parse_hex(const unsigned int x){
+    unsigned int c;
+    if((c=x-'0')<10) return c;
+    if((c=x-'a')<6) return c+10;
+    if((c=x-'A')<6) return c+10;
     return 31;
 }
 
@@ -568,7 +567,7 @@ _end:
     return 16;
 }
 
-unsigned char ip2net(const unsigned char ver,const char * const ip,unsigned char addr[16 / 4]){
+int ip2net(const int ver,const char * const ip,unsigned char addr[16 / 4]){
     switch(ver){
         case 0: case 4:
              if(_ip2net4(ip,addr)) return 4;

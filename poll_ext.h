@@ -50,11 +50,11 @@ int DNS_request(void *os_socket,int family,const char *host_name); /* return num
 int DNS_response(void *os_socket,struct netaddr *buffer,unsigned int size); /* return  number of addresses received or [-1, SOCKET_ERROR]. */
 
 int socket_mode(void *os_socket,int blocking); /* return result of fcntl / ioctlsocket */
+int ip2net(int ver,const char *ip,unsigned char addr[16 / 4]); /* ver=[0,4,6]; return len=[0,4,16]; aton rules for IPv4; */
 
 void d2net(void *base_type_address);
 void d2host(void *base_type_address);
 
-unsigned char ip2net(unsigned char ver,const char *ip,unsigned char addr[16 / 4]); /* ver=[0,4,6]; return len=[0,4,16]; aton rules for IPv4; */
 
 
 
