@@ -13,7 +13,7 @@ It doesn’t hide OS differences, doesn’t force any threading model, and stays
 - **Multiple reactors support** — run several `poll_loop` instances in different threads
 - **Per-operation timeouts** — each operation can have an independent deadline
 - **Useful helpers** - manual implementations of byte swapping, IPv4 + IPv6 parsing, DNS RFC 1035 request / response
-- **Simplicity** — ~600 lines of code, easy to integrate
+- **Simplicity** — ~700 lines of code, easy to integrate
 
 ## Link with flags:
  - Windows: -lws2_32
