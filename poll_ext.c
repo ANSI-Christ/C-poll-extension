@@ -518,7 +518,7 @@ static int _ip2net4(const char *s,unsigned char * const p){
         if(i==3 || *s!='.') break;
     }
     if(*s) return 0;
-    for(p[3]=p[i];3-i;++i) p[i]=0;
+    for(p[3]=p[i];i!=3;++i) p[i]=0;
     return 4;
 }
 
