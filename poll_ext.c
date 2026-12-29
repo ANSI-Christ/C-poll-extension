@@ -523,7 +523,6 @@ static int _ip2net4(const char *s,unsigned char * const p){
 }
 
 static int _ip2net6(const char *s,unsigned char *const p){
-    const char *ip4=NULL;
     unsigned int i, skip;
     if(s[0]==':' && s[1]==':'){
         skip=0;
@@ -544,13 +543,13 @@ static int _ip2net6(const char *s,unsigned char *const p){
                 if(!(++s)[1]) goto _mark;
             }
             continue;
-        }else if(*s=='.' || *s=='x' || *s=='X') ip4=s-c;
+        }else if(*s=='.' || *s=='x' || *s=='X') s-=c, skip|=32;
         break;
     }
-    if(ip4){
-        if((skip==31 ? i!=6 : i>6)) return 0;
-        if(!_ip2net4(ip4,p+(i<<1))) return 0;
-        ++i; goto _mark;
+    if(skip & 32){
+        if(skip==(31|32) && i!=6) return 0;
+        if(!_ip2net4(s,p+(i<<1))) return 0;
+        skip&=~32; ++i; goto _mark;
     }
     if(*s) return 0;
 _mark:
