@@ -499,40 +499,40 @@ static int _ip2sys(const char * const s){
     return 2;
 }
 
-#define _IP_COMPONENT(_f_,_symb_, _op_, _limit_) \
-    for(x=c=0;c!=_symb_;++c,++s){\
-        const unsigned int d=_ip2 ## _f_ (*s);\
-        if(d==31) break; \
-        x=(_op_)+d; _limit_\
-    }
+#define _IP_COMPONENT(_f_,_symb_, _op_, _limit_) do{ const unsigned int d=_ip2 ## _f_ (*s);\
+    if(d==31) break; \
+    x=(_op_)+d; _limit_\
+    ++s; }while(++c!=_symb_)
 
 static int _ip2net4(const char *s,unsigned char * const p){
-    unsigned int i, x, c;
+    unsigned int i;
     for(i=0;;++i,++s){
+        unsigned int x=0, c=0;
         switch(_ip2sys(s)){
-            case 0: s+=2; _IP_COMPONENT(hex,2,x<<4,/* NONE */) break;
-            case 1: _IP_COMPONENT(oct,4,x<<3,if(x>255) return 0;) break;
-            case 2: _IP_COMPONENT(dec,3,x*10,if(x>255) return 0;) break;
+            case 0: s+=2; _IP_COMPONENT(hex,2,x<<4,/* NONE */); break;
+            case 1: _IP_COMPONENT(oct,4,x<<3,if(x>255) return 0;); break;
+            case 2: _IP_COMPONENT(dec,3,x*10,if(x>255) return 0;); break;
         }
         if(!c) return 0;
         p[i]=x;
         if(i==3 || *s!='.') break;
     }
     if(*s) return 0;
-    for(c=i,p[3]=p[c];3-c;++c) p[c]=0;
+    for(p[3]=p[i];3-i;++i) p[i]=0;
     return 4;
 }
 
 static int _ip2net6(const char *s,unsigned char *const p){
     const char *ip4=NULL;
-    unsigned int i, x, c, skip;
+    unsigned int i, skip;
     if(s[0]==':' && s[1]==':'){
         skip=0;
         if(!*(s+=2)){ i=-1; goto _mark; }
     }else skip=31;
 
     for(i=0;;++i,++s){
-        _IP_COMPONENT(hex,4,x<<4,/* NONE */)
+        unsigned int x=0, c=0;
+        _IP_COMPONENT(hex,4,x<<4,/* NONE */);
         if(!c) return 0;
         {const unsigned int k=i<<1; p[k]=x>>8; p[k+1]=x&255;}
         if(i==7) break;
@@ -558,9 +558,10 @@ _mark:
         if(i!=7) return 0;
     }else{
         if(i==7) return 0;
-        {unsigned char *src=p+(skip<<1), *dst=src+(x=(7-i)<<1);
-        for(c=(i-skip+1)<<1;c--;) dst[c]=src[c];
-        for(c=x;c;) src[--c]=0;}
+        {unsigned int x=(7-i)<<1, c=(i-skip+1)<<1;
+        unsigned char * const src=p+(skip<<1), * const dst=src+x;
+        while(c--) dst[c]=src[c];
+        while(x) src[--x]=0;}
     }
     return 16;
 }
