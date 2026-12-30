@@ -488,15 +488,11 @@ static unsigned int _ip2oct(unsigned int c){
 
 static unsigned int _ip2hex(const unsigned int x){
     unsigned int c;
-    if((c=x-'0')<10) return c;
-    if((c=x-'a')<6) return c+10;
-    if((c=x-'A')<6) return c+10;
-    return 31;
+    return ( (c=x-'0')<10 ? c : (((c=x-'a')<6 || (c=x-'A')<6) ? c+10 : 31) );
 }
 
 static int _ip2sys(const char * const s){
-    if(s[0]=='0') return s[1]!='x' && s[1]!='X';
-    return 2;
+    return s[0]=='0' ? (s[1]!='x' && s[1]!='X') : 2;
 }
 
 #define _IP_COMPONENT(_f_,_symb_, _op_, _limit_) do{ const unsigned int d=_ip2 ## _f_ (*s);\
