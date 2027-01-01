@@ -52,11 +52,11 @@ static int _poll_getopt(SOCKET s,const int o,void * const p,const unsigned int l
 static int _poll_pipe(void * const s){
     SOCKET r,w;
     struct sockaddr_in a[2];
-    int l[2]={sizeof(*a),sizeof(*a)}, opt=1;
+    int l[2]={sizeof(*a),sizeof(*a)};
     unsigned char * const ip=(unsigned char*)&a->sin_addr;
     if( (r=socket(AF_INET,SOCK_DGRAM,0))==INVALID_SOCKET ) goto _clean1;
     if( (w=socket(AF_INET,SOCK_DGRAM,0))==INVALID_SOCKET ) goto _clean2;
-    memset(a,0,sizeof(*a)); a->sin_family=AF_INET; a->sin_port=0; ip[0]=127; ip[1]=1; a[1]=*a;
+    memset(a,0,sizeof(*a)); a->sin_family=AF_INET; a->sin_port=0; ip[0]=127; ip[3]=1; a[1]=*a;
     if(bind(r,(struct sockaddr*)(a+0),*l)==SOCKET_ERROR || bind(w,(struct sockaddr*)(a+1),*l)==SOCKET_ERROR) goto _clean3;
     if(getsockname(r,(struct sockaddr*)(a+0),l+0)==SOCKET_ERROR || getsockname(w,(struct sockaddr*)(a+1),l+1)==SOCKET_ERROR) goto _clean3;
     if(connect(r,(struct sockaddr*)(a+1),l[1])==SOCKET_ERROR || connect(w,(struct sockaddr*)(a+0),l[0])==SOCKET_ERROR) goto _clean3;
