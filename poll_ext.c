@@ -578,54 +578,52 @@ static int _send_all(SOCKET s,const char *p,unsigned int c) _CALL_BODY(send(s,p,
 #undef _CALL_BODY
 
 struct _dns_header{
-    unsigned short i, f, qdc, anc, nsc, arc;
+    unsigned char i[2], f[2], qdc[2], anc[2], nsc[2], arc[2];
 };
 
 static char *_dns_parse_request(const char *s,char *p){
-    unsigned int b=0; char x=*s;
-    while(x){
+    unsigned int b=0;
+    for(*p=*s;*p;){
         char * const c=p;
         unsigned int l=0;
         do{
             *(++p)=*(s++);
-            if(++b==509 || ++l==64) return NULL;
+            if(++b==508 || ++l==65) return NULL;
         }while(*p && *p!='.');
-        *c=l-1; x=*p;
-    } *p=0;
-    return p;
+        if( !(*c=l-1) ) p=c;
+    }
+    return b<2 ? NULL : p;
 }
 
 int DNS_request(void * const _s,const int family,const char * const host){
     if(_s && host){
+        char *p;
         SOCKET s=*(SOCKET*)_s;
-        struct{ struct _dns_header h; unsigned char data[512]; }req;
         int st=SOCK_DGRAM;
-        char * const p=_dns_parse_request(host,(char*)req.data);
+        struct{struct _dns_header h; unsigned char data[512];}req;
         if(_poll_getopt(s,SO_TYPE,&st,sizeof(st))==SOCKET_ERROR)
             return SOCKET_ERROR;
-        if(p){
-            struct tmp{char _[4];};
-            union{unsigned short x[2]; struct tmp c;} u={{0,1}};
-            const unsigned short l=(size_t)(p-(char*)&req)+5;
-            unsigned short c=0,i,af[2], nl=l;
-            d2net(&u.x[1]); d2net(&nl);
-            req.h.i=0xdb42; d2net(&req.h.i);
-            req.h.f=0x0100; d2net(&req.h.f);
-            req.h.qdc=1; d2net(&req.h.qdc);
-            req.h.anc=req.h.nsc=req.h.arc=0;
-            if(family==AF_INET){i=1; af[0]=1;}
+        if( (p=_dns_parse_request(host,(char*)req.data)) ){
+            unsigned int c=0, i, af[2], l=(size_t)(p-(char*)&req)+5;
+            const char nl[2]={l>>8,l&255};
+            #define _SET_SHORT(_n_,_0_,_1_) req.h._n_[0]=(_0_); req.h._n_[1]=(_1_)
+            if(family==AF_INET){i=1; af[0]=1; _SET_SHORT(i,0xdb,0x41);}
             #ifdef AF_INET6
-            else if(family==AF_INET6){i=1; af[0]=28;}
+            else if(family==AF_INET6){i=1; af[0]=28; _SET_SHORT(i,0xdb,0x40);}
             #endif
             #ifdef AF_UNSPEC
-            else if(family==AF_UNSPEC){i=2; af[0]=1; af[1]=28; }
+            else if(family==AF_UNSPEC){i=2; af[0]=28; af[1]=1; ++req.h.i[1]; _SET_SHORT(i,0xdb,0x42);}
             #endif
             else{WSASetLastError(WSAEAFNOSUPPORT); return SOCKET_ERROR;}
-
-            while(i){
-                u.x[0]=af[--i]; d2net(&u.x[0]);
-                *((struct tmp*)(p+1))=u.c;
-                c+=(st==SOCK_DGRAM || _send_all(s,(const char*)&nl,2)) && _send_all(s,(const char*)&req,l);
+            _SET_SHORT(f,0x01,0x00);
+            _SET_SHORT(qdc,0,1);
+            _SET_SHORT(anc,0,0);
+            _SET_SHORT(nsc,0,0);
+            _SET_SHORT(arc,0,0);
+            #undef _SET_SHORT
+            for(p[1]=p[3]=0,p[4]=1;i--;){
+                req.h.i[1]+=i; p[2]=af[i];
+                c+=(st==SOCK_DGRAM || _send_all(s,nl,2)) && _send_all(s,(const char*)&req,l);
             }
             return c;
         }
@@ -636,13 +634,12 @@ int DNS_request(void * const _s,const int family,const char * const host){
 
 static unsigned int _dns_parse_answer(struct _dns_header * const h,struct netaddr * const a,const unsigned int size){
     unsigned int count=0;
-    d2host(&h->i); d2host(&h->f);
-    if(h->i==0xdb42 && !(h->f & 15) && h->anc){
+    if(h->i[0]==0xdb && (h->i[1]&~0x03)==0x40 && !(h->f[1] & 15) && (h->anc[0]|h->anc[1])){
         const unsigned char *p=(const unsigned char*)(h+1);
-        unsigned int i; d2host(&h->qdc); d2host(&h->anc);
-        for(i=h->qdc;i;--i,p+=5)
+        unsigned int i;
+        for(i=256*h->qdc[0]+h->qdc[1];i;--i,p+=5)
             while(*p) p+=(*p)+1;
-        for(i=h->anc;i && count<size;--i){
+        for(i=256*h->anc[0]+h->anc[1];i && count<size;--i){
             if((*p & 0xC0)==0xC0) ++p;
             else while(*p) p+=(*p)+1;
             {union addr{
