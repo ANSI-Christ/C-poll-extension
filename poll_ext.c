@@ -618,7 +618,7 @@ int DNS_request(void * const _s,const int family,const char * const host){
             else if(family==AF_INET6){i=1; af[0]=28;}
             #endif
             #ifdef AF_UNSPEC
-            else if(family==AF_UNSPEC){i=1; af[0]=28; af[1]=1;}
+            else if(family==AF_UNSPEC){i=2; af[0]=1; af[1]=28; }
             #endif
             else{WSASetLastError(WSAEAFNOSUPPORT); return SOCKET_ERROR;}
 
