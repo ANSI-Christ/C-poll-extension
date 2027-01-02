@@ -44,9 +44,8 @@ static int _poll_startup(void){
     } return 0;
 }
 
-#define _poll_setopt(_s_,_o_,_p_,_l_) setsockopt((_s_),SOL_SOCKET,(_o_),(const char*)(_p_),(_l_))
-static int _poll_getopt(SOCKET s,const int o,void * const p,const unsigned int l){
-    int ls=l; return getsockopt(s,SOL_SOCKET,o,(char*)p,&ls);
+static int _poll_getopt(SOCKET s,const int o,void * const p,int l){
+    return getsockopt(s,SOL_SOCKET,o,(char*)p,&l);
 }
 
 static int _poll_pipe(void * const s){
@@ -114,9 +113,14 @@ typedef int SOCKET;
 #define _poll_cleanup() while(0)
 #define _poll_hash(_1_) (_1_)
 
-#define _poll_setopt(_s_,_o_,_p_,_l_) setsockopt((_s_),SOL_SOCKET,(_o_),(_p_),(_l_))
-static int _poll_getopt(SOCKET s,const int o,void * const p,const unsigned int l){
-    unsigned int ls=l; return getsockopt(s,SOL_SOCKET,o,p,&ls);
+static int _poll_getopt(SOCKET s,const int o,void * const p,int l){
+    const union{
+        int(*_)(SOCKET); struct msghdr *h;
+        int(*f)(SOCKET,int,int,void*,void*);
+    }u={(int(*)(SOCKET))getsockopt};
+    if(sizeof(u.h->msg_namelen)==sizeof(long)){long x=l; return u.f(s,SOL_SOCKET,o,p,&x);} else
+    if(sizeof(u.h->msg_namelen)==sizeof(size_t)){size_t x=l; return u.f(s,SOL_SOCKET,o,p,&x);} else
+    return u.f(s,SOL_SOCKET,o,p,&l);
 }
 
 static int _poll_pipe(void * const s){
@@ -133,6 +137,8 @@ int socket_mode(void * const _s,const int b){
 }
 
 #endif
+
+#define _poll_setopt(_s_,_o_,_p_,_l_) setsockopt((_s_),SOL_SOCKET,(_o_),(const char*)(_p_),(_l_))
 
 #define _WSAEUNKNOWN -1
 
