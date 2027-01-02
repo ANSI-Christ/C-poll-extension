@@ -363,7 +363,7 @@ int poll_config(void *p[][4],const unsigned int c,const int WSA){
     #ifdef _WIN32
     _poll_WSA=(WSA ? WSA : _POLL_WSA);
     #endif
-    return 0;
+    return 0; _gpoll.size=(unsigned int)WSA;
 }
 
 void poll_loop(const struct poll_loop cfg[1]){
@@ -409,7 +409,7 @@ void poll_loop(const struct poll_loop cfg[1]){
 
     while('0'){
         unsigned int c=WSAPoll(lp->fd,lp->count,timeout);
-        if(c!=SOCKET_ERROR){
+        if((int)c!=SOCKET_ERROR){
             const time_t now=_poll_time();
             unsigned int i=lp->count;
             lp->abstime=now+86400;
@@ -683,7 +683,7 @@ int DNS_response(void * const _s,struct netaddr * const a,const unsigned int siz
             unsigned short sz;
             if(!_recv_exact(s,(char*)&sz,2)) return 0;
             d2host(&sz); bytes=sz;
-            if( bytes>sizeof(res) && !((*(void**)&res)=malloc(bytes)) ){
+            if( (unsigned int)bytes>sizeof(res) && !((*(void**)&res)=malloc(bytes)) ){
                 _recv_trash(s,(char*)&_res,sizeof(_res),bytes); return 0;
             }
             if(!_recv_exact(s,(char*)res,bytes)) return 0;
