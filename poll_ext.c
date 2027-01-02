@@ -315,7 +315,7 @@ static int _poll_req(void * const _s,const int e,void(* const f)(int,void*),void
     if(s>=FD_SETSIZE) return WSAENOBUFS;
     #endif
     {
-        const struct pollcmd cmd[1]={{{f,a,t},s,e,0}};
+        const struct pollcmd cmd[1]={{{f,a,t},s,(short)e,0}};
         const struct pollsp * const sp=_gpoll.sp+(_poll_hash(s)%_gpoll.count);
         if(sp->tid==_poll_tid()){
             if(sp->lp->size) return _poll_add(sp->lp,cmd);
@@ -400,7 +400,12 @@ void poll_loop(const struct poll_loop cfg[1]){
 
     ++_gpoll.count;
     cfg->init(0,cfg->iarg);
-    t=0; goto _timer_mark;
+
+    if( (t=lp->timers) ){
+        lp->timers=0;
+        timeout=lp->abstime-_poll_time();
+        timeout*=(timeout>0)*1000;
+    }else timeout=-1;
 
     while('0'){
         unsigned int c=WSAPoll(lp->fd,lp->count,timeout);
@@ -438,7 +443,7 @@ void poll_loop(const struct poll_loop cfg[1]){
                         lp->abstime=tm;
                 }
             }
-_timer_mark:
+
             if( (t+=lp->timers) ){
                 lp->timers=0;
                 timeout=lp->abstime-_poll_time();
